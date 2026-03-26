@@ -289,3 +289,24 @@ function getKeyCode(name: string): number {
   };
   return codes[name] ?? 0;
 }
+
+// ── Phase 3: Apps ───────────────────────────────────────────────────────────
+
+export async function installApp(id: string, path: string): Promise<string> {
+  const device = await resolveRunning(id);
+  await exec("xcrun", ["simctl", "install", device.id, path], 120_000);
+  return `Installed ${path}`;
+}
+
+export async function launchApp(id: string, bundleId: string): Promise<string> {
+  const device = await resolveRunning(id);
+  await exec("xcrun", ["simctl", "launch", device.id, bundleId]);
+  return `Launched ${bundleId}`;
+}
+
+export async function listApps(id: string): Promise<string[]> {
+  const device = await resolveRunning(id);
+  const out = await exec("xcrun", ["simctl", "listapps", device.id]);
+  const matches = out.matchAll(/CFBundleIdentifier\s*=\s*"([^"]+)"/g);
+  return [...matches].map((m) => m[1]);
+}

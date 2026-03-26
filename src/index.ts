@@ -212,6 +212,66 @@ server.tool(
   }
 );
 
+// ── install_app ───────────────────────────────────────────────────────────────
+
+server.tool(
+  "install_app",
+  "Install an app on a running device (APK for Android, .app for iOS simulator)",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    path: z.string().describe("Absolute path to the APK (Android) or .app bundle (iOS)"),
+  },
+  async ({ platform, device, path }) => {
+    const msg =
+      platform === "android"
+        ? await android.installApp(device, path)
+        : await ios.installApp(device, path);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
+// ── launch_app ────────────────────────────────────────────────────────────────
+
+server.tool(
+  "launch_app",
+  "Launch an installed app on a running device by package name (Android) or bundle ID (iOS)",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    app_id: z.string().describe("Package name (Android) or bundle ID (iOS)"),
+  },
+  async ({ platform, device, app_id }) => {
+    const msg =
+      platform === "android"
+        ? await android.launchApp(device, app_id)
+        : await ios.launchApp(device, app_id);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
+// ── list_apps ─────────────────────────────────────────────────────────────────
+
+server.tool(
+  "list_apps",
+  "List installed apps on a running device (third-party apps for Android, all apps for iOS)",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+  },
+  async ({ platform, device }) => {
+    const apps =
+      platform === "android"
+        ? await android.listApps(device)
+        : await ios.listApps(device);
+
+    if (apps.length === 0) {
+      return { content: [{ type: "text", text: "No apps installed." }] };
+    }
+    return { content: [{ type: "text", text: apps.join("\n") }] };
+  }
+);
+
 // ── Start server ──────────────────────────────────────────────────────────────
 
 async function main() {

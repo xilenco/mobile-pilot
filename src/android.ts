@@ -171,10 +171,20 @@ async function resolveRunning(id: string): Promise<Device> {
   return device;
 }
 
+async function getScreenSize(serial: string): Promise<{ w: number; h: number }> {
+  const out = await exec(ADB, ["-s", serial, "shell", "wm", "size"]);
+  const match = out.match(/(\d+)x(\d+)/);
+  if (!match) throw new Error("Could not determine screen size");
+  return { w: Number(match[1]), h: Number(match[2]) };
+}
+
 export async function tap(id: string, x: number, y: number): Promise<string> {
   const device = await resolveRunning(id);
-  await exec(ADB, ["-s", device.id, "shell", "input", "tap", String(x), String(y)]);
-  return `Tapped (${x}, ${y})`;
+  const screen = await getScreenSize(device.id);
+  const px = Math.round(x * screen.w);
+  const py = Math.round(y * screen.h);
+  await exec(ADB, ["-s", device.id, "shell", "input", "tap", String(px), String(py)]);
+  return `Tapped (${x}, ${y}) → pixel (${px}, ${py})`;
 }
 
 export async function swipe(
@@ -186,11 +196,14 @@ export async function swipe(
   durationMs: number
 ): Promise<string> {
   const device = await resolveRunning(id);
+  const screen = await getScreenSize(device.id);
+  const px1 = Math.round(x1 * screen.w), py1 = Math.round(y1 * screen.h);
+  const px2 = Math.round(x2 * screen.w), py2 = Math.round(y2 * screen.h);
   await exec(ADB, [
     "-s", device.id, "shell", "input", "swipe",
-    String(x1), String(y1), String(x2), String(y2), String(durationMs),
+    String(px1), String(py1), String(px2), String(py2), String(durationMs),
   ]);
-  return `Swiped from (${x1}, ${y1}) to (${x2}, ${y2})`;
+  return `Swiped (${x1}, ${y1}) → (${x2}, ${y2})`;
 }
 
 export async function typeText(id: string, text: string): Promise<string> {
@@ -219,4 +232,33 @@ export async function pressKey(id: string, key: string): Promise<string> {
   const keycode = ANDROID_KEYCODES[key] ?? `KEYCODE_${key.toUpperCase()}`;
   await exec(ADB, ["-s", device.id, "shell", "input", "keyevent", keycode]);
   return `Pressed key "${key}"`;
+}
+
+// ── Phase 3: Apps ───────────────────────────────────────────────────────────
+
+export async function installApp(id: string, path: string): Promise<string> {
+  const device = await resolveRunning(id);
+  await exec(ADB, ["-s", device.id, "install", "-r", path], 120_000);
+  return `Installed ${path}`;
+}
+
+export async function launchApp(id: string, packageName: string): Promise<string> {
+  const device = await resolveRunning(id);
+  const out = await exec(ADB, [
+    "-s", device.id, "shell", "monkey",
+    "-p", packageName, "-c", "android.intent.category.LAUNCHER", "1",
+  ]);
+  if (out.includes("No activities found")) {
+    throw new Error(`Package "${packageName}" not found or has no launcher activity`);
+  }
+  return `Launched ${packageName}`;
+}
+
+export async function listApps(id: string): Promise<string[]> {
+  const device = await resolveRunning(id);
+  const out = await exec(ADB, ["-s", device.id, "shell", "pm", "list", "packages", "-3"]);
+  return out
+    .split("\n")
+    .map((l) => l.replace("package:", "").trim())
+    .filter(Boolean);
 }
