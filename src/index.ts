@@ -272,6 +272,64 @@ server.tool(
   }
 );
 
+// ── shell ─────────────────────────────────────────────────────────────────────
+
+server.tool(
+  "shell",
+  "Run a shell command on a device (adb shell for Android, simctl spawn for iOS)",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    command: z.string().describe("Command to execute on the device"),
+  },
+  async ({ platform, device, command }) => {
+    const out =
+      platform === "android"
+        ? await android.shell(device, command)
+        : await ios.shell(device, command);
+    return { content: [{ type: "text", text: out || "(no output)" }] };
+  }
+);
+
+// ── record_screen ─────────────────────────────────────────────────────────────
+
+server.tool(
+  "record_screen",
+  "Record the device screen for a given duration and save to a file",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    duration_sec: z.number().min(1).max(180).default(10).describe("Recording duration in seconds"),
+    output_path: z.string().describe("Absolute path to save the video file (.mp4)"),
+  },
+  async ({ platform, device, duration_sec, output_path }) => {
+    const msg =
+      platform === "android"
+        ? await android.recordScreen(device, duration_sec, output_path)
+        : await ios.recordScreen(device, duration_sec, output_path);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
+// ── get_logs ──────────────────────────────────────────────────────────────────
+
+server.tool(
+  "get_logs",
+  "Get recent device logs (logcat for Android, unified log for iOS)",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    lines: z.number().default(100).describe("Number of log lines to retrieve"),
+  },
+  async ({ platform, device, lines }) => {
+    const out =
+      platform === "android"
+        ? await android.getLogs(device, lines)
+        : await ios.getLogs(device, lines);
+    return { content: [{ type: "text", text: out || "(no logs)" }] };
+  }
+);
+
 // ── Start server ──────────────────────────────────────────────────────────────
 
 async function main() {

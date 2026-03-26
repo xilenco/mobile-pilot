@@ -262,3 +262,32 @@ export async function listApps(id: string): Promise<string[]> {
     .map((l) => l.replace("package:", "").trim())
     .filter(Boolean);
 }
+
+// ── Phase 4: Advanced ───────────────────────────────────────────────────────
+
+export async function shell(id: string, command: string): Promise<string> {
+  const device = await resolveRunning(id);
+  return await exec(ADB, ["-s", device.id, "shell", ...command.split(" ")], 60_000);
+}
+
+export async function recordScreen(
+  id: string,
+  durationSec: number,
+  outputPath: string
+): Promise<string> {
+  const device = await resolveRunning(id);
+  const remotePath = `/sdcard/mcp_recording_${Date.now()}.mp4`;
+  await exec(
+    ADB,
+    ["-s", device.id, "shell", "screenrecord", "--time-limit", String(durationSec), remotePath],
+    (durationSec + 5) * 1000
+  );
+  await exec(ADB, ["-s", device.id, "pull", remotePath, outputPath]);
+  await exec(ADB, ["-s", device.id, "shell", "rm", remotePath]);
+  return `Recorded ${durationSec}s → ${outputPath}`;
+}
+
+export async function getLogs(id: string, lines: number): Promise<string> {
+  const device = await resolveRunning(id);
+  return await exec(ADB, ["-s", device.id, "logcat", "-d", "-t", String(lines)], 15_000);
+}

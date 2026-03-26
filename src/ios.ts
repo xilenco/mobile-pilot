@@ -310,3 +310,50 @@ export async function listApps(id: string): Promise<string[]> {
   const matches = out.matchAll(/CFBundleIdentifier\s*=\s*"([^"]+)"/g);
   return [...matches].map((m) => m[1]);
 }
+
+// ── Phase 4: Advanced ───────────────────────────────────────────────────────
+
+export async function shell(id: string, command: string): Promise<string> {
+  const device = await resolveRunning(id);
+  const [cmd, ...args] = command.split(" ");
+  return await exec("xcrun", ["simctl", "spawn", device.id, cmd, ...args], 60_000);
+}
+
+export async function recordScreen(
+  id: string,
+  durationSec: number,
+  outputPath: string
+): Promise<string> {
+  const device = await resolveRunning(id);
+  const { spawn: spawnProcess } = await import("node:child_process");
+
+  return new Promise((resolve, reject) => {
+    const child = spawnProcess("xcrun", [
+      "simctl", "io", device.id, "recordVideo", "--codec=h264", outputPath,
+    ]);
+
+    const timeout = setTimeout(() => {
+      child.kill("SIGINT");
+    }, durationSec * 1000);
+
+    child.on("close", () => {
+      clearTimeout(timeout);
+      resolve(`Recorded ${durationSec}s → ${outputPath}`);
+    });
+    child.on("error", (err) => {
+      clearTimeout(timeout);
+      reject(err);
+    });
+  });
+}
+
+export async function getLogs(id: string, lines: number): Promise<string> {
+  const device = await resolveRunning(id);
+  const out = await exec(
+    "xcrun",
+    ["simctl", "spawn", device.id, "log", "show", "--last", `${Math.ceil(lines / 20)}m`, "--style", "compact"],
+    15_000
+  );
+  const allLines = out.split("\n");
+  return allLines.slice(-lines).join("\n");
+}
