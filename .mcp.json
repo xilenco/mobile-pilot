@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "mobile-pilot": {
+      "command": "node",
+      "args": ["/Users/acordani/Developer/Xilenco/MCP/mobile-pilot/dist/index.js"],
+      "env": {
+        "ANDROID_HOME": "/Users/acordani/Library/Android/sdk",
+        "ANDROID_AVD_HOME": "/Volumes/MacintoshSSD/Android/avd"
+      }
+    }
+  }
+}

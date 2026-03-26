@@ -40,7 +40,8 @@ Add to your MCP config (`~/.claude/claude_desktop_config.json` or project `.mcp.
       "command": "node",
       "args": ["/path/to/mobile-pilot/dist/index.js"],
       "env": {
-        "ANDROID_HOME": "/Users/you/Library/Android/sdk"
+        "ANDROID_HOME": "/Users/you/Library/Android/sdk",
+        "ANDROID_AVD_HOME": "/Users/you/.android/avd"
       }
     }
   }
@@ -102,9 +103,25 @@ Not required for normal operation. Only needed if you work with app data contain
 | `type_text` | Type text into a focused text field |
 | `press_key` | Press a hardware/system key (home, back, enter, etc.) |
 
+### Apps
+
+| Tool | Description |
+|------|-------------|
+| `install_app` | Install an APK (Android) or .app bundle (iOS) on a running device |
+| `launch_app` | Launch an app by package name (Android) or bundle ID (iOS) |
+| `list_apps` | List installed apps on a device |
+
+### Advanced
+
+| Tool | Description |
+|------|-------------|
+| `shell` | Run a shell command on a device (`adb shell` / `simctl spawn`) |
+| `record_screen` | Record the device screen for a given duration (saved as .mp4) |
+| `get_logs` | Get recent device logs (logcat for Android, unified log for iOS) |
+
 ### Parameters
 
-All interaction tools require `platform` (`"android"` or `"ios"`) and `device` (device ID or name).
+All tools require `platform` (`"android"` or `"ios"`) and `device` (device ID or name).
 
 #### Coordinate system
 
@@ -134,16 +151,22 @@ swipe(x1: 0.5, y1: 0.8, x2: 0.5, y2: 0.3)   → scroll down
 
 All interactions go through `adb`:
 - Device management: `adb devices`, `emulator -avd`
-- Input: `adb shell input tap/swipe/text/keyevent`
+- Input: `adb shell input tap/swipe/text/keyevent` (ratios converted to pixels via `wm size`)
 - Screenshots: `adb shell screencap`
+- Apps: `adb install`, `adb shell pm`, `adb shell monkey`
+- Logs: `adb logcat`
+- Screen recording: `adb shell screenrecord`
 
 ### iOS
 
 - Device management: `xcrun simctl boot/shutdown/list`
 - Screenshots: `xcrun simctl io screenshot`
-- Tap/Swipe: Swift CGEvents via osascript (simulates mouse on the Simulator window, coordinates auto-mapped from ratios to the content area)
+- Tap/Swipe: Swift CGEvents via osascript (simulates mouse on the Simulator window, ratios auto-mapped to the content area)
 - Text input: `xcrun simctl pbcopy` + Cmd+V paste via AppleScript
 - Key presses: AppleScript keystroke/key code events to Simulator.app
+- Apps: `xcrun simctl install/launch/listapps`
+- Logs: `xcrun simctl spawn log show`
+- Screen recording: `xcrun simctl io recordVideo`
 
 > **Note**: iOS interactions require the Simulator window to be visible. The tools will automatically bring Simulator to the foreground.
 
