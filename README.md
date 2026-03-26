@@ -97,14 +97,30 @@ Not required for normal operation. Only needed if you work with app data contain
 
 | Tool | Description |
 |------|-------------|
-| `tap` | Tap at screen coordinates (x, y) |
-| `swipe` | Swipe from (x1, y1) to (x2, y2) with configurable duration |
+| `tap` | Tap at a position using ratios (0.0–1.0, where 0,0 = top-left) |
+| `swipe` | Swipe between two positions using ratios, with configurable duration |
 | `type_text` | Type text into a focused text field |
 | `press_key` | Press a hardware/system key (home, back, enter, etc.) |
 
 ### Parameters
 
 All interaction tools require `platform` (`"android"` or `"ios"`) and `device` (device ID or name).
+
+#### Coordinate system
+
+`tap` and `swipe` use **ratios from 0.0 to 1.0** relative to the screen:
+- `(0, 0)` = top-left corner
+- `(1, 1)` = bottom-right corner
+- `(0.5, 0.5)` = center of screen
+
+This makes coordinates independent of device resolution and Simulator window size. The MCP automatically maps ratios to the correct screen position by reading the Simulator's content area at runtime.
+
+**Examples:**
+```
+tap(x: 0.5, y: 0.95)   → tap the search bar at the bottom
+swipe(x1: 0.02, y1: 0.5, x2: 0.7, y2: 0.5)  → swipe-back gesture (left edge to center)
+swipe(x1: 0.5, y1: 0.8, x2: 0.5, y2: 0.3)   → scroll down
+```
 
 #### press_key supported keys
 
@@ -125,7 +141,7 @@ All interactions go through `adb`:
 
 - Device management: `xcrun simctl boot/shutdown/list`
 - Screenshots: `xcrun simctl io screenshot`
-- Tap/Swipe: Python + Quartz CGEvents (simulates mouse on the Simulator window)
+- Tap/Swipe: Swift CGEvents via osascript (simulates mouse on the Simulator window, coordinates auto-mapped from ratios to the content area)
 - Text input: `xcrun simctl pbcopy` + Cmd+V paste via AppleScript
 - Key presses: AppleScript keystroke/key code events to Simulator.app
 
