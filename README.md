@@ -1,0 +1,136 @@
+# Mobile Pilot
+
+MCP server that lets AI assistants control Android emulators and iOS simulators — start devices, take screenshots, tap, swipe, type, and more.
+
+## Requirements
+
+- **Node.js** >= 18
+- **macOS** (ARM64 or Intel)
+
+### Android
+
+- Android SDK with `adb` and `emulator` in your PATH (or `ANDROID_HOME` set)
+- At least one AVD created via Android Studio or `avdmanager`
+
+### iOS
+
+- Xcode with Command Line Tools (`xcode-select --install`)
+- `xcrun simctl` available
+- At least one iOS Simulator runtime installed
+
+## Installation
+
+```bash
+git clone https://github.com/xilenco/mobile-pilot.git
+cd mobile-pilot
+npm install
+npm run build
+```
+
+## Usage
+
+### With Claude Code
+
+Add to your MCP config (`~/.claude/claude_desktop_config.json` or project `.mcp.json`):
+
+```json
+{
+  "mcpServers": {
+    "mobile-pilot": {
+      "command": "node",
+      "args": ["/path/to/mobile-pilot/dist/index.js"],
+      "env": {
+        "ANDROID_HOME": "/Users/you/Library/Android/sdk"
+      }
+    }
+  }
+}
+```
+
+### Standalone
+
+```bash
+npm start
+```
+
+The server communicates over stdio using the MCP protocol.
+
+## macOS Permissions
+
+### Accessibility (required for iOS interactions)
+
+iOS tap, swipe, type, and press_key use macOS accessibility APIs to interact with the Simulator window. You must grant Accessibility permission to the app running the MCP server.
+
+**System Settings > Privacy & Security > Accessibility**
+
+Add the terminal or app that runs the server:
+- **Claude Code CLI**: add `Terminal.app`, `iTerm`, or your terminal emulator
+- **Claude Desktop**: add `Claude.app`
+- **VS Code**: add `Visual Studio Code.app`
+
+Without this permission, iOS interaction tools will fail with an error.
+
+### Screen Recording (required for iOS screenshots)
+
+`xcrun simctl io screenshot` may require Screen Recording permission on some macOS versions.
+
+**System Settings > Privacy & Security > Screen Recording**
+
+Add the same app as above.
+
+### Full Disk Access (optional)
+
+Not required for normal operation. Only needed if you work with app data containers on simulators.
+
+## Tools
+
+### Device Management
+
+| Tool | Description |
+|------|-------------|
+| `list_devices` | List available emulators/simulators and their state (running/shutdown) |
+| `start_device` | Start an Android emulator (AVD) or iOS simulator |
+| `stop_device` | Stop a running emulator/simulator |
+| `screenshot` | Capture a screenshot (returned as PNG image) |
+
+### Interaction
+
+| Tool | Description |
+|------|-------------|
+| `tap` | Tap at screen coordinates (x, y) |
+| `swipe` | Swipe from (x1, y1) to (x2, y2) with configurable duration |
+| `type_text` | Type text into a focused text field |
+| `press_key` | Press a hardware/system key (home, back, enter, etc.) |
+
+### Parameters
+
+All interaction tools require `platform` (`"android"` or `"ios"`) and `device` (device ID or name).
+
+#### press_key supported keys
+
+**Android**: `home`, `back`, `enter`, `tab`, `delete`, `power`, `volume_up`, `volume_down`, `menu`, `search`, `app_switch`
+
+**iOS**: `home`, `lock`, `enter`, `tab`, `delete`, `escape`, `up`, `down`, `left`, `right` (plus any single character)
+
+## How It Works
+
+### Android
+
+All interactions go through `adb`:
+- Device management: `adb devices`, `emulator -avd`
+- Input: `adb shell input tap/swipe/text/keyevent`
+- Screenshots: `adb shell screencap`
+
+### iOS
+
+- Device management: `xcrun simctl boot/shutdown/list`
+- Screenshots: `xcrun simctl io screenshot`
+- Tap/Swipe: Python + Quartz CGEvents (simulates mouse on the Simulator window)
+- Text input: `xcrun simctl pbcopy` + Cmd+V paste via AppleScript
+- Key presses: AppleScript keystroke/key code events to Simulator.app
+
+> **Note**: iOS interactions require the Simulator window to be visible. The tools will automatically bring Simulator to the foreground.
+
+## License
+
+MIT
