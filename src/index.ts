@@ -131,6 +131,87 @@ server.tool(
   }
 );
 
+// ── tap ───────────────────────────────────────────────────────────────────────
+
+server.tool(
+  "tap",
+  "Tap at coordinates (x, y) on a running device",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    x: z.number().describe("X coordinate"),
+    y: z.number().describe("Y coordinate"),
+  },
+  async ({ platform, device, x, y }) => {
+    const msg =
+      platform === "android"
+        ? await android.tap(device, x, y)
+        : await ios.tap(device, x, y);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
+// ── swipe ─────────────────────────────────────────────────────────────────────
+
+server.tool(
+  "swipe",
+  "Swipe from (x1, y1) to (x2, y2) on a running device",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    x1: z.number().describe("Start X coordinate"),
+    y1: z.number().describe("Start Y coordinate"),
+    x2: z.number().describe("End X coordinate"),
+    y2: z.number().describe("End Y coordinate"),
+    duration_ms: z.number().default(300).describe("Swipe duration in milliseconds"),
+  },
+  async ({ platform, device, x1, y1, x2, y2, duration_ms }) => {
+    const msg =
+      platform === "android"
+        ? await android.swipe(device, x1, y1, x2, y2, duration_ms)
+        : await ios.swipe(device, x1, y1, x2, y2, duration_ms);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
+// ── type_text ─────────────────────────────────────────────────────────────────
+
+server.tool(
+  "type_text",
+  "Type text on a running device (device must have a focused text field)",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    text: z.string().describe("Text to type"),
+  },
+  async ({ platform, device, text }) => {
+    const msg =
+      platform === "android"
+        ? await android.typeText(device, text)
+        : await ios.typeText(device, text);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
+// ── press_key ─────────────────────────────────────────────────────────────────
+
+server.tool(
+  "press_key",
+  "Press a hardware or system key on a running device. Android keys: home, back, enter, tab, delete, power, volume_up, volume_down, menu, app_switch. iOS keys: home, lock, volume_up, volume_down, siri.",
+  {
+    platform: z.enum(["android", "ios"]).describe("Target platform"),
+    device: z.string().describe("Device ID or name"),
+    key: z.string().describe("Key name (e.g. home, back, enter, volume_up)"),
+  },
+  async ({ platform, device, key }) => {
+    const msg =
+      platform === "android"
+        ? await android.pressKey(device, key)
+        : await ios.pressKey(device, key);
+    return { content: [{ type: "text", text: msg }] };
+  }
+);
+
 // ── Start server ──────────────────────────────────────────────────────────────
 
 async function main() {

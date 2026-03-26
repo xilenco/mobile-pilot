@@ -159,3 +159,64 @@ export async function screenshot(id: string): Promise<Buffer> {
   await exec(ADB, ["-s", device.id, "shell", "rm", tmpPath]);
   return buffer;
 }
+
+// ── Phase 2: Interaction ────────────────────────────────────────────────────
+
+async function resolveRunning(id: string): Promise<Device> {
+  const devices = await listDevices();
+  const device = devices.find((d) => d.id === id || d.name === id);
+  if (!device || device.state !== "running") {
+    throw new Error(`Android device "${id}" is not running`);
+  }
+  return device;
+}
+
+export async function tap(id: string, x: number, y: number): Promise<string> {
+  const device = await resolveRunning(id);
+  await exec(ADB, ["-s", device.id, "shell", "input", "tap", String(x), String(y)]);
+  return `Tapped (${x}, ${y})`;
+}
+
+export async function swipe(
+  id: string,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  durationMs: number
+): Promise<string> {
+  const device = await resolveRunning(id);
+  await exec(ADB, [
+    "-s", device.id, "shell", "input", "swipe",
+    String(x1), String(y1), String(x2), String(y2), String(durationMs),
+  ]);
+  return `Swiped from (${x1}, ${y1}) to (${x2}, ${y2})`;
+}
+
+export async function typeText(id: string, text: string): Promise<string> {
+  const device = await resolveRunning(id);
+  const escaped = text.replace(/ /g, "%s").replace(/'/g, "\\'");
+  await exec(ADB, ["-s", device.id, "shell", "input", "text", escaped]);
+  return `Typed "${text}"`;
+}
+
+const ANDROID_KEYCODES: Record<string, string> = {
+  home: "KEYCODE_HOME",
+  back: "KEYCODE_BACK",
+  enter: "KEYCODE_ENTER",
+  tab: "KEYCODE_TAB",
+  delete: "KEYCODE_DEL",
+  power: "KEYCODE_POWER",
+  volume_up: "KEYCODE_VOLUME_UP",
+  volume_down: "KEYCODE_VOLUME_DOWN",
+  menu: "KEYCODE_MENU",
+  search: "KEYCODE_SEARCH",
+  app_switch: "KEYCODE_APP_SWITCH",
+};
+
+export async function pressKey(id: string, key: string): Promise<string> {
+  const device = await resolveRunning(id);
+  const keycode = ANDROID_KEYCODES[key] ?? `KEYCODE_${key.toUpperCase()}`;
+  await exec(ADB, ["-s", device.id, "shell", "input", "keyevent", keycode]);
+  return `Pressed key "${key}"`;
+}
