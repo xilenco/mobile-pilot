@@ -102,13 +102,20 @@ async function resolveRunning(id: string): Promise<Device> {
   return device;
 }
 
-async function getSimulatorWindowPosition(): Promise<{ x: number; y: number }> {
+async function getSimulatorContentArea(): Promise<{
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}> {
+  // Get the "group" UI element inside the Simulator window — this is the actual
+  // screen content area, excluding title bar and device chrome.
   const out = await exec("osascript", [
     "-e",
-    'tell application "System Events" to tell process "Simulator" to get position of window 1',
+    `tell application "System Events" to tell process "Simulator" to get {position, size} of group 1 of window 1`,
   ]);
-  const [x, y] = out.trim().split(", ").map(Number);
-  return { x, y };
+  const [x, y, width, height] = out.trim().split(", ").map(Number);
+  return { x, y, width, height };
 }
 
 async function activateSimulator(): Promise<void> {
@@ -119,17 +126,34 @@ async function activateSimulator(): Promise<void> {
 export async function tap(id: string, x: number, y: number): Promise<string> {
   await resolveRunning(id);
   await activateSimulator();
-  const win = await getSimulatorWindowPosition();
-  const pyScript = `
-import Quartz, time
-x, y = ${win.x + x}, ${win.y + y}
-e = Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDown, (x, y), Quartz.kCGMouseButtonLeft)
-Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
-time.sleep(0.05)
-e = Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseUp, (x, y), Quartz.kCGMouseButtonLeft)
-Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
-`;
-  await exec("/usr/bin/python3", ["-c", pyScript]);
+  const content = await getSimulatorContentArea();
+  // Screenshot is at device pixel resolution (@2x or @3x).
+  // Content area is in macOS points. Scale = screenshot pixels / content points.
+  const scaleX = content.width;   // will be divided into x
+  const scaleY = content.height;
+  // We need the screenshot resolution to compute the ratio — but we can get it
+  // from the device screen. For simplicity, we read the screenshot dimensions.
+  const tmpPath = join(tmpdir(), `mcp_size_${Date.now()}.png`);
+  await exec("xcrun", ["simctl", "io", id, "screenshot", tmpPath]);
+  const buf = await readFile(tmpPath);
+  await unlink(tmpPath);
+  const ssWidth = buf.readUInt32BE(16);
+  const ssHeight = buf.readUInt32BE(20);
+  const absX = content.x + (x / ssWidth) * content.width;
+  const absY = content.y + (y / ssHeight) * content.height;
+  const script = `
+    do shell script "/usr/bin/swift -e '
+import Cocoa
+let src = CGEventSource(stateID: .hidSystemState)
+let pos = CGPoint(x: ${absX}, y: ${absY})
+let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: pos, mouseButton: .left)!
+let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: pos, mouseButton: .left)!
+down.post(tap: .cghidEventTap)
+Thread.sleep(forTimeInterval: 0.05)
+up.post(tap: .cghidEventTap)
+'"
+  `;
+  await exec("osascript", ["-e", script]);
   return `Tapped (${x}, ${y})`;
 }
 
@@ -141,33 +165,44 @@ export async function swipe(
   y2: number,
   durationMs: number
 ): Promise<string> {
-  await resolveRunning(id);
+  const device = await resolveRunning(id);
   await activateSimulator();
-  const win = await getSimulatorWindowPosition();
+  const content = await getSimulatorContentArea();
+  const tmpPath = join(tmpdir(), `mcp_size_${Date.now()}.png`);
+  await exec("xcrun", ["simctl", "io", device.id, "screenshot", tmpPath]);
+  const buf = await readFile(tmpPath);
+  await unlink(tmpPath);
+  const ssWidth = buf.readUInt32BE(16);
+  const ssHeight = buf.readUInt32BE(20);
   const steps = Math.max(10, Math.floor(durationMs / 16));
-  const pyScript = `
-import Quartz, time
-sx, sy = ${win.x + x1}, ${win.y + y1}
-ex, ey = ${win.x + x2}, ${win.y + y2}
-steps = ${steps}
-duration = ${durationMs / 1000}
+  const sx = content.x + (x1 / ssWidth) * content.width, sy = content.y + (y1 / ssHeight) * content.height;
+  const ex = content.x + (x2 / ssWidth) * content.width, ey = content.y + (y2 / ssHeight) * content.height;
+  const script = `
+    do shell script "/usr/bin/swift -e '
+import Cocoa
+let src = CGEventSource(stateID: .hidSystemState)
+let sx = ${sx}.0, sy = ${sy}.0, ex = ${ex}.0, ey = ${ey}.0
+let steps = ${steps}
+let duration = ${durationMs / 1000}
 
-e = Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDown, (sx, sy), Quartz.kCGMouseButtonLeft)
-Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
-time.sleep(0.05)
+let down = CGEvent(mouseEventSource: src, mouseType: .leftMouseDown, mouseCursorPosition: CGPoint(x: sx, y: sy), mouseButton: .left)!
+down.post(tap: .cghidEventTap)
+Thread.sleep(forTimeInterval: 0.05)
 
-for i in range(1, steps + 1):
-    t = i / steps
-    cx = sx + (ex - sx) * t
-    cy = sy + (ey - sy) * t
-    e = Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseDragged, (cx, cy), Quartz.kCGMouseButtonLeft)
-    Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
-    time.sleep(duration / steps)
+for i in 1...steps {
+    let t = Double(i) / Double(steps)
+    let cx = sx + (ex - sx) * t
+    let cy = sy + (ey - sy) * t
+    let drag = CGEvent(mouseEventSource: src, mouseType: .leftMouseDragged, mouseCursorPosition: CGPoint(x: cx, y: cy), mouseButton: .left)!
+    drag.post(tap: .cghidEventTap)
+    Thread.sleep(forTimeInterval: duration / Double(steps))
+}
 
-e = Quartz.CGEventCreateMouseEvent(None, Quartz.kCGEventLeftMouseUp, (ex, ey), Quartz.kCGMouseButtonLeft)
-Quartz.CGEventPost(Quartz.kCGHIDEventTap, e)
-`;
-  await exec("/usr/bin/python3", ["-c", pyScript], 15_000);
+let up = CGEvent(mouseEventSource: src, mouseType: .leftMouseUp, mouseCursorPosition: CGPoint(x: ex, y: ey), mouseButton: .left)!
+up.post(tap: .cghidEventTap)
+'"
+  `;
+  await exec("osascript", ["-e", script], 15_000);
   return `Swiped from (${x1}, ${y1}) to (${x2}, ${y2})`;
 }
 
