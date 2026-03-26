@@ -127,20 +127,9 @@ export async function tap(id: string, x: number, y: number): Promise<string> {
   await resolveRunning(id);
   await activateSimulator();
   const content = await getSimulatorContentArea();
-  // Screenshot is at device pixel resolution (@2x or @3x).
-  // Content area is in macOS points. Scale = screenshot pixels / content points.
-  const scaleX = content.width;   // will be divided into x
-  const scaleY = content.height;
-  // We need the screenshot resolution to compute the ratio — but we can get it
-  // from the device screen. For simplicity, we read the screenshot dimensions.
-  const tmpPath = join(tmpdir(), `mcp_size_${Date.now()}.png`);
-  await exec("xcrun", ["simctl", "io", id, "screenshot", tmpPath]);
-  const buf = await readFile(tmpPath);
-  await unlink(tmpPath);
-  const ssWidth = buf.readUInt32BE(16);
-  const ssHeight = buf.readUInt32BE(20);
-  const absX = content.x + (x / ssWidth) * content.width;
-  const absY = content.y + (y / ssHeight) * content.height;
+  // x, y are ratios (0.0–1.0) relative to the screen.
+  const absX = content.x + x * content.width;
+  const absY = content.y + y * content.height;
   const script = `
     do shell script "/usr/bin/swift -e '
 import Cocoa
@@ -165,18 +154,13 @@ export async function swipe(
   y2: number,
   durationMs: number
 ): Promise<string> {
-  const device = await resolveRunning(id);
+  await resolveRunning(id);
   await activateSimulator();
   const content = await getSimulatorContentArea();
-  const tmpPath = join(tmpdir(), `mcp_size_${Date.now()}.png`);
-  await exec("xcrun", ["simctl", "io", device.id, "screenshot", tmpPath]);
-  const buf = await readFile(tmpPath);
-  await unlink(tmpPath);
-  const ssWidth = buf.readUInt32BE(16);
-  const ssHeight = buf.readUInt32BE(20);
+  // x1, y1, x2, y2 are ratios (0.0–1.0) relative to the screen.
   const steps = Math.max(10, Math.floor(durationMs / 16));
-  const sx = content.x + (x1 / ssWidth) * content.width, sy = content.y + (y1 / ssHeight) * content.height;
-  const ex = content.x + (x2 / ssWidth) * content.width, ey = content.y + (y2 / ssHeight) * content.height;
+  const sx = content.x + x1 * content.width, sy = content.y + y1 * content.height;
+  const ex = content.x + x2 * content.width, ey = content.y + y2 * content.height;
   const script = `
     do shell script "/usr/bin/swift -e '
 import Cocoa

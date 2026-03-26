@@ -135,12 +135,12 @@ server.tool(
 
 server.tool(
   "tap",
-  "Tap at coordinates (x, y) on a running device",
+  "Tap at a position on a running device. Coordinates are ratios from 0.0 to 1.0 relative to the screen (0,0 = top-left, 1,1 = bottom-right).",
   {
     platform: z.enum(["android", "ios"]).describe("Target platform"),
     device: z.string().describe("Device ID or name"),
-    x: z.number().describe("X coordinate"),
-    y: z.number().describe("Y coordinate"),
+    x: z.number().min(0).max(1).describe("X position as ratio (0.0 = left, 1.0 = right)"),
+    y: z.number().min(0).max(1).describe("Y position as ratio (0.0 = top, 1.0 = bottom)"),
   },
   async ({ platform, device, x, y }) => {
     const msg =
@@ -155,14 +155,14 @@ server.tool(
 
 server.tool(
   "swipe",
-  "Swipe from (x1, y1) to (x2, y2) on a running device",
+  "Swipe on a running device. Coordinates are ratios from 0.0 to 1.0 relative to the screen (0,0 = top-left, 1,1 = bottom-right).",
   {
     platform: z.enum(["android", "ios"]).describe("Target platform"),
     device: z.string().describe("Device ID or name"),
-    x1: z.number().describe("Start X coordinate"),
-    y1: z.number().describe("Start Y coordinate"),
-    x2: z.number().describe("End X coordinate"),
-    y2: z.number().describe("End Y coordinate"),
+    x1: z.number().min(0).max(1).describe("Start X ratio (0.0 = left, 1.0 = right)"),
+    y1: z.number().min(0).max(1).describe("Start Y ratio (0.0 = top, 1.0 = bottom)"),
+    x2: z.number().min(0).max(1).describe("End X ratio"),
+    y2: z.number().min(0).max(1).describe("End Y ratio"),
     duration_ms: z.number().default(300).describe("Swipe duration in milliseconds"),
   },
   async ({ platform, device, x1, y1, x2, y2, duration_ms }) => {
