@@ -1,0 +1,36 @@
+{
+  "name": "mobile-pilot",
+  "version": "0.1.0",
+  "description": "MCP server for controlling Android emulators and iOS simulators",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "mobile-pilot": "dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsc --watch"
+  },
+  "keywords": [
+    "mcp",
+    "android",
+    "ios",
+    "emulator",
+    "simulator",
+    "mobile",
+    "testing"
+  ],
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.67"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "@types/node": "^22.15.21"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
