@@ -181,7 +181,7 @@ export async function swipe(
     do shell script "/usr/bin/swift -e '
 import Cocoa
 let src = CGEventSource(stateID: .hidSystemState)
-let sx = ${sx}.0, sy = ${sy}.0, ex = ${ex}.0, ey = ${ey}.0
+let sx: Double = ${sx}, sy: Double = ${sy}, ex: Double = ${ex}, ey: Double = ${ey}
 let steps = ${steps}
 let duration = ${durationMs / 1000}
 
